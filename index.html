@@ -107,6 +107,17 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 @media (prefers-reduced-motion:no-preference){.tile,.btn{transition:transform .08s}}
 
 
+button.rthumb{border:0;padding:0;background:none;flex:none;width:56px;height:56px;border-radius:10px;overflow:hidden;cursor:pointer}
+button.rthumb img{width:100%;height:100%;object-fit:cover;display:block}
+button.edbtn{flex:none;border:1px solid var(--hair);background:var(--glass);color:var(--slate);border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;font-family:inherit;cursor:pointer}
+.wknav{display:flex;align-items:center;gap:10px;margin:4px 0 12px}
+.wknav>div{flex:1;text-align:center}.wknav b{display:block;font-size:18px}.wknav span{display:block;font-size:14px;color:var(--muted)}
+.wknav button{width:46px;height:46px;border-radius:50%;border:1px solid var(--hair);background:var(--glass);font-size:26px;color:var(--slate);font-family:inherit}
+.wknav button:disabled{opacity:.35}
+h3.dayh{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 8px}h3.dayh small{font-weight:700;color:var(--muted);font-size:14px}
+#sheet{position:fixed;inset:0;z-index:220;background:rgba(10,8,7,.55);display:flex;align-items:flex-end;justify-content:center}
+#sheet .sh{width:100%;max-width:520px;background:var(--cream);border-radius:22px 22px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow:auto}
+#sheet .sh h3{margin:0;font-size:20px}
 button.ph{border:0;padding:0;cursor:pointer;display:flex;align-items:flex-end}
 button.ph img{width:100%;height:100%;object-fit:cover;display:block}
 .seg{display:flex;gap:6px;margin:12px 0;overflow-x:auto}
@@ -341,6 +352,19 @@ const walls=r=>Math.round(2*(r.l+r.w)*r.h);
 const ceil=r=>Math.round(r.l*r.w);
 const fmtT=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const fmtD=t=>new Date(t).toLocaleDateString([], {month:'short',day:'numeric'});
+const usd=n=>'$'+(Math.round((+n||0)*100)/100).toFixed(2).replace(/\.00$/,'');
+function pad2(n){return String(n).padStart(2,'0')}
+function toLocalInput(ms){const d=new Date(ms);return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+'T'+pad2(d.getHours())+':'+pad2(d.getMinutes())}
+function sheet(title,html,onSave,extra){
+  const o=document.createElement('div');o.id='sheet';
+  o.innerHTML='<div class="sh"><h3>'+esc(title)+'</h3>'+html+'<p class="muted" id="shmsg" style="margin:0;min-height:18px"></p><button class="btn full" id="shsave">Save</button>'+(extra?'<button class="btn ghost full" id="shx">'+esc(extra.label)+'</button>':'')+'<button class="btn ghost full" id="shcancel">Cancel</button></div>';
+  document.body.appendChild(o);
+  o.addEventListener('click',function(e){if(e.target===o)o.remove()});
+  o.querySelector('#shcancel').onclick=function(){o.remove()};
+  o.querySelector('#shsave').onclick=function(){const m=onSave(o);if(m)o.querySelector('#shmsg').textContent=m;else o.remove()};
+  if(extra)o.querySelector('#shx').onclick=function(){if(confirm(extra.confirm||'Are you sure?')){extra.fn();o.remove()}};
+  return o;
+}
 function dur(ms){const m=Math.floor(ms/60000);return Math.floor(m/60)+' h '+(m%60)+' min'}
 function clockTotal(j){return j.clock.entries.reduce((a,e)=>a+(e.out-e.in),0)+(j.clock.running?Date.now()-j.clock.running:0)}
 
@@ -360,8 +384,8 @@ function go(name,id){V.name=name;if(id!==undefined)V.id=id;render();window.scrol
 function bar(){
   const home=V.name==='home';
   const top=['jobs','vault','settings'].includes(V.name);
-  const j=V.id?job():null;
-  const titles={newjob:'New job',jobs:'Open job',vault:'Documents',job:j?j.customer:'',measure:'Measurements',photos:'Photos',notes:'Scope and notes',receipts:'Receipts',clock:'Time clock',closeout:'Closeout list',export:'Export job',settings:'Settings'};
+  const j=(V.id&&V.name!=='timesheet')?job():null;
+  const titles={newjob:'New job',jobs:'Open job',vault:'Documents',job:j?j.customer:'',measure:'Measurements',photos:'Photos',notes:'Scope and notes',receipts:'Receipts',clock:'Time clock',timesheet:'Timesheet',closeout:'Closeout list',export:'Export job',settings:'Settings'};
   if(home){
     $('#bar').innerHTML=logo(48)+'<div class="t"><b>El Jefe</b><span>Handy Pro Services</span></div>';
   }else if(top){
@@ -412,7 +436,8 @@ function vHome(){
   +'<div class="grid">'
   +'<button class="tile hero" data-a="go" data-to="newjob"><b>New job</b><small>Start measuring</small></button>'
   +'<label class="tile alt" style="position:relative"><b>Quick photo</b><small>Sort it later</small><input class="file" type="file" accept="image/*" capture="environment" data-a="quickphoto"></label>'
-  +'<button class="tile alt" style="grid-column:1/-1" data-a="go" data-to="jobs"><b>Jobs</b><small>'+(S.jobs.length?S.jobs.length+(S.jobs.length===1?' job':' jobs')+' · open or find one':'Open or find a job')+'</small></button>'
+  +'<button class="tile alt" data-a="go" data-to="jobs"><b>Jobs</b><small>'+(S.jobs.length?S.jobs.length+(S.jobs.length===1?' job':' jobs'):'Open or find one')+'</small></button>'
+  +'<button class="tile alt" data-a="go" data-to="timesheet"><b>Timesheet</b><small>Hours by week</small></button>'
   +'</div>'
   +(quickPhotos.length?'<div class="card"><h3>Unsorted photos ('+quickPhotos.length+')</h3><div class="photos">'+quickPhotos.slice(0,6).map(p=>'<div class="ph"><img alt="" src="'+p.url+'"></div>').join('')+'</div>'
      +'<label class="f">Add them to<select id="usj">'+jobs.map(j=>'<option value="'+j.id+'">'+esc(j.customer)+'</option>').join('')+'</select></label><button class="btn full" data-a="filephotos">Add to job</button></div>':'')
@@ -515,17 +540,61 @@ function vNotes(){
 function vReceipts(){
   const j=job();
   const tot=j.receipts.reduce((a,r)=>a+(r.amt||0),0);
-  return '<div class="stat"><div><span>Job cost so far</span><b>$'+Math.round(tot)+'</b></div><div><span>Receipts</span><b>'+j.receipts.length+'</b></div></div>'
+  return '<div class="stat"><div><span>Job cost so far</span><b>'+usd(tot)+'</b></div><div><span>Receipts</span><b>'+j.receipts.length+'</b></div></div>'
   +'<div class="card"><h3>Log a receipt</h3><div class="row"><label class="f">Store<input type="text" id="rv" placeholder="Home Depot"></label><label class="f">Amount $<input type="number" id="ra" inputmode="decimal" step="any" min="0"></label></div>'
   +'<label class="btn full" style="position:relative;cursor:pointer">Snap the receipt and save<input class="file" type="file" accept="image/*" capture="environment" data-a="addreceipt"></label></div>'
-  +'<div class="list">'+j.receipts.slice().reverse().map(r=>'<div class="item">'+(r.url?'<img alt="" src="'+r.url+'" style="width:56px;height:56px;object-fit:cover;border-radius:3px">':'')+'<div class="g"><b>'+esc(r.store||'Receipt')+'</b><span>'+fmtD(r.t)+'</span></div><b>$'+Math.round(r.amt||0)+'</b></div>').join('')+'</div>';
+  +'<div class="list">'+j.receipts.map(function(r,i){return {r:r,i:i}}).reverse().map(function(x){const r=x.r;
+    return '<div class="item">'+(r.url?'<button class="rthumb" data-a="openreceipt" data-i="'+x.i+'" aria-label="View receipt full size"><img alt="Receipt" src="'+r.url+'"></button>':'')
+    +'<div class="g"><b>'+esc(r.store||'Receipt')+'</b><span>'+fmtD(r.t)+(r.by?' · '+esc(r.by.split('@')[0]):'')+'</span></div><b>'+usd(r.amt||0)+'</b>'
+    +'<button class="edbtn" data-a="editreceipt" data-i="'+x.i+'" aria-label="Edit receipt">Edit</button></div>'}).join('')+'</div>';
 }
 function vClock(){
   const j=job();
   return '<div class="card"><div class="timer" id="timer">'+dur(j.clock.running?Date.now()-j.clock.running:0)+'</div>'
-  +'<button class="btn full" style="min-height:72px;font-size:22px" data-a="clock">'+(j.clock.running?'Clock out':'Clock in')+'</button></div>'
+  +'<button class="btn full" style="min-height:72px;font-size:22px" data-a="clock">'+(j.clock.running?'Clock out':'Clock in')+'</button>'
+  +(j.clock.running?'<button class="btn ghost full" data-a="editrun">Started '+fmtT(j.clock.running)+' · fix start time</button>':'')
+  +'<button class="btn ghost full" data-a="addtime">Add missed time</button></div>'
   +'<div class="stat"><div><span>Total on this job</span><b>'+dur(clockTotal(j))+'</b></div></div>'
-  +'<div class="list">'+j.clock.entries.slice().reverse().map(e=>'<div class="item"><div class="g"><b>'+fmtD(e.in)+'</b><span>'+fmtT(e.in)+' to '+fmtT(e.out)+'</span></div><b>'+dur(e.out-e.in)+'</b></div>').join('')+'</div>';
+  +'<button class="btn full" data-a="go" data-to="timesheet">Weekly timesheet</button>'
+  +'<div class="list">'+j.clock.entries.map(function(e,i){return {e:e,i:i}}).reverse().map(function(x){const e=x.e;return '<div class="item"><div class="g"><b>'+fmtD(e.in)+'</b><span>'+fmtT(e.in)+' to '+fmtT(e.out)+'</span></div><b>'+dur(e.out-e.in)+'</b><button class="edbtn" data-a="editentry" data-id="'+j.id+'" data-i="'+x.i+'" aria-label="Edit time">Edit</button></div>'}).join('')+'</div>';
+}
+
+/* ---- Weekly timesheet ---- */
+let tw=0;
+function weekStart(off){const d=new Date();d.setHours(0,0,0,0);const dow=(d.getDay()+6)%7;d.setDate(d.getDate()-dow+off*7);return d.getTime()}
+function weekEntries(off){
+  const a=weekStart(off),b=weekStart(off+1),now=Date.now(),out=[];
+  S.jobs.forEach(function(j){
+    j.clock.entries.forEach(function(e,i){if(e.in>=a&&e.in<b)out.push({job:j,i:i,in:e.in,out:e.out,run:false})});
+    if(j.clock.running&&j.clock.running>=a&&j.clock.running<b)out.push({job:j,i:-1,in:j.clock.running,out:now,run:true});
+  });
+  return out.sort(function(x,y){return x.in-y.in});
+}
+function weekLabel(off){const a=new Date(weekStart(off)),b=new Date(weekStart(off+1)-1);const f=function(d){return d.toLocaleDateString([],{month:'short',day:'numeric'})};return f(a)+' to '+f(b)}
+function timesheetText(off){
+  const es=weekEntries(off),L=['HANDY PRO TIMESHEET','Week of '+weekLabel(off)];
+  if(sess&&sess.email)L.push('Worker: '+sess.email.split('@')[0]);
+  L.push('');
+  let tot=0,day='';
+  es.forEach(function(e){
+    const dl=new Date(e.in).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
+    if(dl!==day){day=dl;L.push(dl)}
+    tot+=e.out-e.in;
+    L.push('  '+e.job.customer+': '+fmtT(e.in)+' to '+(e.run?'now':fmtT(e.out))+' ('+dur(e.out-e.in)+(e.run?', still clocked in':'')+')');
+  });
+  if(!es.length)L.push('No time logged this week.');
+  L.push('','TOTAL: '+dur(tot));
+  return L.join('\n');
+}
+function vTimesheet(){
+  const es=weekEntries(tw);let tot=0;es.forEach(function(e){tot+=e.out-e.in});
+  const byDay={};es.forEach(function(e){const k=new Date(e.in).toDateString();(byDay[k]=byDay[k]||[]).push(e)});
+  return '<div class="wknav"><button data-a="wk" data-d="-1" aria-label="Previous week">&#8249;</button><div><b>'+(tw===0?'This week':tw===-1?'Last week':'Week')+'</b><span>'+weekLabel(tw)+'</span></div><button data-a="wk" data-d="1" aria-label="Next week"'+(tw>=0?' disabled':'')+'>&#8250;</button></div>'
+  +'<div class="stat"><div><span>Total hours</span><b>'+dur(tot)+'</b></div></div>'
+  +'<button class="btn full" data-a="textweek">Text this week</button><button class="btn ghost full" data-a="copyweek">Copy as text</button>'
+  +(es.length?Object.keys(byDay).map(function(k){const d=new Date(k);let dt=0;byDay[k].forEach(function(e){dt+=e.out-e.in});
+    return '<h3 class="dayh">'+d.toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'})+' <small>'+dur(dt)+'</small></h3><div class="list">'+byDay[k].map(function(e){return '<div class="item"><div class="g"><b>'+esc(e.job.customer)+'</b><span>'+fmtT(e.in)+' to '+(e.run?'now (clocked in)':fmtT(e.out))+'</span></div><b>'+dur(e.out-e.in)+'</b>'+(e.run?'<button class="edbtn" data-a="editrunid" data-id="'+e.job.id+'">Edit</button>':'<button class="edbtn" data-a="editentry" data-id="'+e.job.id+'" data-i="'+e.i+'" aria-label="Edit time">Edit</button>')+'</div>'}).join('')+'</div>'}).join(''):'<p class="muted">No time logged this week.</p>')
+  +'<p class="muted" style="margin-top:14px">Weeks run Monday to Sunday. Each entry counts on the day you clocked in.</p>';
 }
 function vCloseout(){
   const j=job();
@@ -562,7 +631,7 @@ function vExport(){
   +'<button class="btn ghost full" data-a="copyspec2">Copy measurements for floor plan</button></div>';
 }
 
-const VIEWS={home:vHome,newjob:vNew,jobs:vJobs,job:vJob,measure:vMeasure,photos:vPhotos,notes:vNotes,receipts:vReceipts,clock:vClock,closeout:vCloseout,vault:vVault,export:vExport,settings:vSettings};
+const VIEWS={home:vHome,newjob:vNew,jobs:vJobs,job:vJob,measure:vMeasure,photos:vPhotos,notes:vNotes,receipts:vReceipts,clock:vClock,timesheet:vTimesheet,closeout:vCloseout,vault:vVault,export:vExport,settings:vSettings};
 
 
 const IC={
@@ -755,13 +824,48 @@ showLock();
 /* ---- Offline support ---- */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
 
+/* ---- Edit receipts and time ---- */
+A.editreceipt=function(t){
+  const j=job(),r=j.receipts[+t.dataset.i];if(!r)return;
+  sheet('Edit receipt','<label class="f">Store or source<input type="text" id="er_s" value="'+esc(r.store||'')+'" placeholder="Home Depot"></label><label class="f">Amount $<input type="number" id="er_a" inputmode="decimal" step="any" min="0" value="'+(r.amt||'')+'"></label>',function(o){
+    const a=parseFloat(o.querySelector('#er_a').value);if(isNaN(a)||a<0)return 'Enter an amount.';
+    r.store=o.querySelector('#er_s').value.trim();r.amt=Math.round(a*100)/100;save();render();toast('Receipt updated');
+  });
+};
+function timeSheet(title,job,idx,isRun){
+  // idx: entry index, or -1 for a new entry; isRun edits the running start
+  const e=isRun?{in:job.clock.running}:(idx>=0?job.clock.entries[idx]:{in:Date.now()-3600000,out:Date.now()});
+  const html='<label class="f">Clock in<input type="datetime-local" id="et_in" value="'+toLocalInput(e.in)+'"></label>'+(isRun?'':'<label class="f">Clock out<input type="datetime-local" id="et_out" value="'+toLocalInput(e.out)+'"></label>');
+  const extra=(!isRun&&idx>=0)?{label:'Delete this time entry',confirm:'Delete this time entry?',fn:function(){job.clock.entries.splice(idx,1);save();render();toast('Entry deleted')}}:null;
+  sheet(title,html,function(o){
+    const a=new Date(o.querySelector('#et_in').value).getTime();if(isNaN(a))return 'Pick the clock in time.';
+    if(isRun){if(a>Date.now())return 'Start time cannot be in the future.';job.clock.running=a;save();render();toast('Start time fixed');return}
+    const b=new Date(o.querySelector('#et_out').value).getTime();if(isNaN(b))return 'Pick the clock out time.';
+    if(b<=a)return 'Clock out must be after clock in.';
+    if(b-a>24*3600000)return 'That is more than 24 hours. Check the dates.';
+    if(idx>=0){job.clock.entries[idx].in=a;job.clock.entries[idx].out=b}else job.clock.entries.push({in:a,out:b});
+    job.clock.entries.sort(function(x,y){return x.in-y.in});
+    save();render();toast(idx>=0?'Time updated':'Time added');
+  },extra);
+}
+A.editentry=function(t){const j=S.jobs.find(x=>x.id===t.dataset.id);if(j)timeSheet('Edit clock times',j,+t.dataset.i,false)};
+A.editrun=function(){timeSheet('Fix start time',job(),-1,true)};
+A.editrunid=function(t){const j=S.jobs.find(x=>x.id===t.dataset.id);if(j&&j.clock.running)timeSheet('Fix start time',j,-1,true)};
+A.addtime=function(){timeSheet('Add missed time',job(),-1,false)};
+A.wk=function(t){tw=Math.min(0,tw+(+t.dataset.d));render()};
+A.copyweek=function(){copyText(timesheetText(tw),'Timesheet copied')};
+A.textweek=function(){
+  const body=timesheetText(tw);
+  const a=document.createElement('a');a.href='sms:&body='+encodeURIComponent(body);a.style.display='none';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){if(!document.hidden)copyText(body,'Could not open Messages. Timesheet copied instead')},1200);
+};
+
 /* ---- Photo viewer ---- */
 A.pfilter=function(t){pf=t.dataset.f;render()};
-A.openphoto=function(t){
-  const j=job(),p=j.photos[+t.dataset.i];if(!p||!p.url)return;
-  const nm=function(e){return e?e:'unknown'};
+function openViewer(url,title,sub){
+  if(!url)return;
   const o=document.createElement('div');o.id='lbx';
-  o.innerHTML='<div class="top"><div class="i"><b>'+esc(p.tag==='Problem'?'Problems':p.tag)+' photo</b><span>Added by '+esc(nm(p.by))+' · '+new Date(p.t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'</span></div><button aria-label="Close">&#10005;</button></div><div class="stage"><img alt="" src="'+p.url+'"></div>';
+  o.innerHTML='<div class="top"><div class="i"><b>'+esc(title)+'</b><span>'+esc(sub)+'</span></div><button aria-label="Close">&#10005;</button></div><div class="stage"><img alt="" src="'+url+'"></div>';
   document.body.appendChild(o);
   const im=o.querySelector('img'),st=o.querySelector('.stage');
   let sc=1,tx=0,ty=0,pts={},d0=0,s0=1,last=0;
@@ -777,6 +881,15 @@ A.openphoto=function(t){
   st.addEventListener('wheel',function(e){e.preventDefault();sc=Math.max(1,Math.min(6,sc*(e.deltaY<0?1.15:.87)));clamp();ap()},{passive:false});
   o.querySelector('button').onclick=function(){o.remove()};
 };
+A.openphoto=function(t){
+  const j=job(),p=j.photos[+t.dataset.i];if(!p||!p.url)return;
+  openViewer(p.url,(p.tag==='Problem'?'Problems':p.tag)+' photo','Added by '+(p.by||'unknown')+' · '+new Date(p.t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}));
+};
+A.openreceipt=function(t){
+  const j=job(),r=j.receipts[+t.dataset.i];if(!r||!r.url)return;
+  openViewer(r.url,(r.store||'Receipt')+' · '+usd(r.amt||0),'Added by '+(r.by||'unknown')+' · '+new Date(r.t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}));
+};
+
 
 /* ---- Backup to Supabase ---- */
 function jget(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
